@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-only OR MIT
+#
+# PowerVR Rogue DDK kernel driver, built as an external module by the
+# kernel_module target of a device (see Makefile and Kbuild).
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["Makefile"])
+
+filegroup(
+    name = "sources",
+    srcs = glob(
+        [
+            "**/*.c",
+            "**/*.h",
+            "Kbuild",
+            "Makefile",
+        ],
+    ),
+)

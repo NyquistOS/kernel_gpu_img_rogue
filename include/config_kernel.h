@@ -1,6 +1,17 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
  * Copyright (C) 2024 MediaTek Inc.
+ *
+ * Build options of the PowerVR Rogue DDK 24.2@6620798 kernel driver for the
+ * GE8320 of the MT6765 (BVNC 22.87.104.18), as MediaTek builds it for
+ * Android ("user" build), adapted for the Android Common Kernel: the
+ * MediaTek platform glue (GED, gpufreq, ION) is replaced by the standard
+ * kernel frameworks, so its options are gone and the DDK's own Linux DVFS
+ * (devfreq) support is enabled.
+ *
+ * Options that change the build options word of the firmware interface
+ * (rgx_options.h) are unchanged: the driver must stay compatible with the
+ * firmware and the userspace driver of the same DDK release.
  */
 
 #define PVRSRV_APPHINT_FIRMWARE_HEAP_POLICY 5
@@ -48,8 +59,6 @@
 #define PVR_POWER_MONITOR_HWPERF
 #define PVR_LDM_DRIVER_REGISTRATION_NAME "pvrsrvkm"
 #define PVRSRV_FULL_SYNC_TRACKING_HISTORY_LEN 256
-#define ION_DEFAULT_HEAP_NAME "ion_system_heap"
-#define ION_DEFAULT_HEAP_ID_MASK (1 << ION_HEAP_TYPE_SYSTEM)
 #define CACHEFLUSH_NO_KMRBF_USING_UMVA
 #define PVRSRV_APPHINT_HWRDEBUGDUMPLIMIT APPHNT_BLDVAR_DBGDUMPLIMIT
 #define PVRSRV_APPHINT_ENABLETRUSTEDDEVICEACECONFIG IMG_FALSE
@@ -318,25 +327,7 @@
 #define DRIVER30_SECURITY_SUPPORT 0
 #define DRIVER31_SECURITY_SUPPORT 0
 #define ANDROID
-#define PVR_ANDROID_VNC_WIDTH 480
-#define PVR_ANDROID_VNC_HEIGHT 800
-#define DMABUF_DEFAULT_HEAP_NAME "system"
-#define PVR_ANDROID_ION_HEADER "linux/ion.h"
-#define PVR_ANDROID_ION_PRIV_HEADER "../drivers/gpu/ion/ion_priv.h"
-#define PVR_ANDROID_SYNC_HEADER "linux/sync.h"
-#define MTK_GPUDRV_MT6765
-#define MTK_MINI_PORTING
-#define MTK_FULL_PORTING
-#define MTK_AUX_SUPPORT
-#define MTK_GRALLOC_EXTRA
-#define MTK_FORMAT_SUPPORT
-#define MTK_GED_SWD
-#define MTK_MEMTRACK
-#define MTK_GPUD_SUPPORT
-#define MTK_APPHINT_SUPPORT
-#define MTK_LOWRAM_CHECK
-#define MTK_UTILS_SUPPORT
-#define MTK_USE_HW_APM
-#define MTK_DEBUG_PROC_PRINT
-#define MTK_CONFIG_OF
-#define ENABLE_COMMON_DVFS
+/* The GPU is described by the devicetree: no platform device to register */
+#define PVR_LDM_PLATFORM_PRE_REGISTERED
+/* GPU DVFS with devfreq, from the operating points in the devicetree */
+#define SUPPORT_LINUX_DVFS
