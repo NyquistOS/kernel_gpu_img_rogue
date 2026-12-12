@@ -45,7 +45,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <linux/mm.h>
 #include <linux/dma-mapping.h>
 #include <linux/version.h>
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0))
 #include <linux/pfn_t.h>
+#endif
 #include <linux/pfn.h>
 
 #include "img_defs.h"
@@ -315,9 +317,7 @@ static INLINE int _OSMMapPMR(PVRSRV_DEVICE_NODE *psDevNode,
 							IMG_BOOL bUseMixedMap)
 {
 	IMG_INT32 iStatus;
-	pfn_t sPFN;
-
-	sPFN = phys_to_pfn_t(psCpuPAddr->uiAddr, 0);
+	unsigned long ulPFN = PHYS_PFN(psCpuPAddr->uiAddr);
 
 	/*
 	 * vm_insert_page() allows insertion of individual pages into user
@@ -334,9 +334,15 @@ static INLINE int _OSMMapPMR(PVRSRV_DEVICE_NODE *psDevNode,
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 20, 0))
 			vm_fault_t vmf;
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
 			vmf = vmf_insert_mixed(ps_vma,
 									ps_vma->vm_start + uiOffset,
-									sPFN);
+									ulPFN);
+#else
+			vmf = vmf_insert_mixed(ps_vma,
+									ps_vma->vm_start + uiOffset,
+									__pfn_to_pfn_t(ulPFN, 0));
+#endif
 			if (vmf & VM_FAULT_ERROR)
 			{
 				iStatus = vm_fault_to_errno(vmf, 0);
@@ -348,7 +354,7 @@ static INLINE int _OSMMapPMR(PVRSRV_DEVICE_NODE *psDevNode,
 #else
 			iStatus = vm_insert_mixed(ps_vma,
 									  ps_vma->vm_start + uiOffset,
-									  sPFN);
+									  __pfn_to_pfn_t(ulPFN, 0));
 #endif
 		}
 		else
@@ -356,7 +362,7 @@ static INLINE int _OSMMapPMR(PVRSRV_DEVICE_NODE *psDevNode,
 			/* Since kernel 3.7 this sets VM_MIXEDMAP internally */
 			iStatus = vm_insert_page(ps_vma,
 									 ps_vma->vm_start + uiOffset,
-									 pfn_t_to_page(sPFN));
+									 pfn_to_page(ulPFN));
 		}
 	}
 	else
@@ -401,7 +407,7 @@ static INLINE int _OSMMapPMR(PVRSRV_DEVICE_NODE *psDevNode,
 
 		iStatus = remap_pfn_range(ps_vma,
 								  ps_vma->vm_start + uiOffset,
-								  pfn_t_to_pfn(sPFN),
+								  ulPFN,
 								  uiNumContiguousBytes,
 								  ps_vma->vm_page_prot);
 	}
@@ -450,7 +456,7 @@ static vm_fault_t MMapPMRFault(struct vm_fault *ps_vmf)
 	PVR_LOG_GOTO_IF_ERROR(eError, "PMR_CpuPhysAddr", ErrSigFaultReturn);
 	PVR_LOG_GOTO_IF_FALSE(bValid, "Attempted remap with invalid PMR offset", ErrSigFaultReturn);
 
-	ulPFN = pfn_t_to_pfn(phys_to_pfn_t(sCpuPAddr.uiAddr, 0));
+	ulPFN = PHYS_PFN(sCpuPAddr.uiAddr);
 
 	iFault = vmf_insert_pfn_prot(ps_vmf->vma,
 	                             ps_vmf->address,
@@ -652,15 +658,15 @@ OSMMapPMRGeneric(PMR *psPMR, PMR_MMAP_DATA pOSMMapData)
 	 */
 	if (bUseVMInsertPage)
 	{
-		pfn_t sPFN;
+		unsigned long ulPFN;
 
 		for (uiOffsetIdx = 0; uiOffsetIdx < uiNumOfPFNs; ++uiOffsetIdx)
 		{
 			if (pbValid[uiOffsetIdx])
 			{
-				sPFN = phys_to_pfn_t(psCpuPAddr[uiOffsetIdx].uiAddr, 0);
+				ulPFN = PHYS_PFN(psCpuPAddr[uiOffsetIdx].uiAddr);
 
-				if (!pfn_t_valid(sPFN) || page_count(pfn_t_to_page(sPFN)) == 0)
+				if (!pfn_valid(ulPFN) || page_count(pfn_to_page(ulPFN)) == 0)
 				{
 					bUseMixedMap = IMG_TRUE;
 					break;
