@@ -401,4 +401,14 @@ static inline void pvr_vm_flags_clear(struct vm_area_struct *vma,
 	#endif
 #endif
 
+/*
+ * From 6.10, __assign_str() copies the source that the __string() field was
+ * declared with, and takes only the destination.
+ */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 10, 0))
+#define pvr_assign_str(dst, src) __assign_str(dst)
+#else
+#define pvr_assign_str(dst, src) __assign_str(dst, src)
+#endif
+
 #endif /* __KERNEL_COMPATIBILITY_H__ */
