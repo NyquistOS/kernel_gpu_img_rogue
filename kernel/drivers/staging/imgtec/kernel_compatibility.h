@@ -401,6 +401,17 @@ static inline void pvr_vm_flags_clear(struct vm_area_struct *vma,
 	#endif
 #endif
 
+/* timer_delete_sync() replaced del_timer_sync() from 6.2 */
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 2, 0))
+#define timer_delete_sync(timer) del_timer_sync(timer)
+#endif
+
+/* timer_container_of() replaced from_timer() from 6.16 */
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 16, 0))
+#define timer_container_of(var, callback_timer, timer_fieldname) \
+	from_timer(var, callback_timer, timer_fieldname)
+#endif
+
 /*
  * From 6.10, __assign_str() copies the source that the __string() field was
  * declared with, and takes only the destination.
