@@ -171,6 +171,7 @@ pvrsrvkm-y += \
 	services/server/env/linux/pvr_dvfs_device.o \
 	services/server/env/linux/pvr_export_fence.o \
 	services/server/env/linux/pvr_fence.o \
+	services/server/env/linux/pvr_fence_str.o \
 	services/server/env/linux/pvr_gpufreq.o \
 	services/server/env/linux/pvr_platform_drv.o \
 	services/server/env/linux/pvr_procfs.o \

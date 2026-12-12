@@ -47,6 +47,7 @@
 #include "pvr_fence.h"
 #include "pvr_counting_timeline.h"
 #include "pvr_export_fence.h"
+#include "pvr_fence_str.h"
 
 #include "linux_sw_sync.h"
 
@@ -1280,9 +1281,9 @@ static void _dump_sync_point(struct dma_fence *fence,
 {
 	const struct dma_fence_ops *fence_ops = fence->ops;
 	bool signaled = dma_fence_is_signaled(fence);
-	char time[16] = { '\0' };
+	char time[16] = "unknown";
 
-	fence_ops->timeline_value_str(fence, time, sizeof(time));
+	pvr_dma_fence_timeline_value_str(fence, time, sizeof(time));
 
 	PVR_DUMPDEBUG_LOG(dump_debug_printf,
 					  dump_debug_file,

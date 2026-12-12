@@ -47,7 +47,10 @@
 #include <linux/printk.h>
 #include <linux/bug.h>
 
+#include <linux/version.h>
+
 #include "pvr_export_fence.h"
+#include "pvr_fence_str.h"
 #include "osfunc_common.h"
 
 /*
@@ -326,12 +329,25 @@ static void pvr_exp_fence_release(struct dma_fence *fence)
 static const struct dma_fence_ops pvr_exp_fence_ops = {
 	.get_driver_name = pvr_exp_fence_get_driver_name,
 	.get_timeline_name = pvr_exp_fence_get_timeline_name,
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 16, 0))
 	.fence_value_str = pvr_exp_fence_value_str,
 	.timeline_value_str = pvr_exp_fence_timeline_value_str,
+#endif
 	.enable_signaling = pvr_exp_fence_enable_signaling,
 	.wait = dma_fence_default_wait,
 	.release = pvr_exp_fence_release,
 };
+
+static const struct pvr_fence_str_ops pvr_exp_fence_str_ops = {
+	.fence_value_str = pvr_exp_fence_value_str,
+	.timeline_value_str = pvr_exp_fence_timeline_value_str,
+};
+
+const struct pvr_fence_str_ops *
+pvr_exp_fence_get_str_ops(struct dma_fence *fence)
+{
+	return fence->ops == &pvr_exp_fence_ops ? &pvr_exp_fence_str_ops : NULL;
+}
 
 struct pvr_exp_fence_context *
 pvr_exp_fence_context_create(const char *context_name, const char *driver_name)

@@ -48,6 +48,7 @@
 #include <linux/tracepoint.h>
 
 #include "kernel_compatibility.h"
+#include "pvr_fence_str.h"
 
 struct pvr_fence;
 struct pvr_fence_context;
@@ -112,7 +113,7 @@ DECLARE_EVENT_CLASS(pvr_fence,
 			fence->base.ops->get_driver_name(&fence->base));
 		pvr_assign_str(timeline,
 			fence->base.ops->get_timeline_name(&fence->base));
-		fence->base.ops->fence_value_str(&fence->base,
+		pvr_dma_fence_value_str(&fence->base,
 			__entry->val, sizeof(__entry->val));
 		__entry->context = fence->base.context;
 	),
@@ -171,7 +172,7 @@ DECLARE_EVENT_CLASS(pvr_fence_foreign,
 			fence->base.ops->get_driver_name(&fence->base));
 		pvr_assign_str(timeline,
 			fence->base.ops->get_timeline_name(&fence->base));
-		fence->base.ops->fence_value_str(&fence->base, __entry->val,
+		pvr_dma_fence_value_str(&fence->base, __entry->val,
 			sizeof(__entry->val));
 		__entry->context = fence->base.context;
 		pvr_assign_str(foreign_driver,
@@ -182,12 +183,8 @@ DECLARE_EVENT_CLASS(pvr_fence_foreign,
 			fence->fence->ops->get_timeline_name ?
 			fence->fence->ops->get_timeline_name(fence->fence) :
 			"unknown");
-		fence->fence->ops->fence_value_str ?
-			fence->fence->ops->fence_value_str(
-				fence->fence, __entry->foreign_val,
-				sizeof(__entry->foreign_val)) :
-			(void) OSStringSafeCopy(__entry->foreign_val,
-				"unknown", sizeof(__entry->foreign_val));
+		pvr_dma_fence_value_str(fence->fence, __entry->foreign_val,
+			sizeof(__entry->foreign_val));
 		__entry->foreign_context = fence->fence->context;
 	),
 
