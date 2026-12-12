@@ -957,7 +957,9 @@ static int RegisterCoolingDevice(struct device *dev,
 								 IMG_DVFS_DEVICE *psDVFSDevice,
 								 struct devfreq_cooling_power *powerOps)
 {
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 12, 0))
 	struct device_node *of_node;
+#endif
 	int err = 0;
 
 	if (!psDVFSDevice)
@@ -965,6 +967,16 @@ static int RegisterCoolingDevice(struct device *dev,
 		return -EINVAL;
 	}
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0))
+	/*
+	 * Register an energy model from the devicetree operating points
+	 * (opp-microwatt, or dynamic-power-coefficient), so the thermal
+	 * framework knows the GPU's power at each of them, and the device as a
+	 * devfreq cooling device. The power ops, if any, report the real power.
+	 */
+	psDVFSDevice->psDevfreqCoolingDevice = devfreq_cooling_em_register(
+		psDVFSDevice->psDevFreq, powerOps);
+#else
 	if (!powerOps)
 	{
 		dev_info(dev, "Cooling: power ops not registered, not enabling cooling");
@@ -976,13 +988,14 @@ static int RegisterCoolingDevice(struct device *dev,
 	psDVFSDevice->psDevfreqCoolingDevice = of_devfreq_cooling_register_power(
 		of_node, psDVFSDevice->psDevFreq, powerOps);
 
+	of_node_put(of_node);
+#endif
+
 	if (IS_ERR(psDVFSDevice->psDevfreqCoolingDevice))
 	{
 		err = PTR_ERR(psDVFSDevice->psDevfreqCoolingDevice);
 		dev_err(dev, "Failed to register as devfreq cooling device %d", err);
 	}
-
-	of_node_put(of_node);
 
 	return err;
 }
