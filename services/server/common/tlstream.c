@@ -315,7 +315,7 @@ TLStreamCreate(IMG_HANDLE *phStream,
 	psTmp->pfOnReaderCloseCallback = pfOnReaderCloseCB;
 	psTmp->pvOnReaderCloseUserData = pvOnReaderCloseUD;
 	/* Remember producer supplied CB and data for later */
-	psTmp->pfProducerCallback = (void(*)(void))pfProducerCB;
+	psTmp->pfProducerCallback = pfProducerCB;
 	psTmp->pvProducerUserData = pvProducerUD;
 
 	psTmp->psNotifStream = NULL;
@@ -1467,7 +1467,7 @@ TLStreamAcquireReadPos(PTL_STREAM psStream,
 		PVRSRV_ERROR eRc;
 		IMG_UINT32   ui32Resp = 0;
 
-		eRc = ((TL_STREAM_SOURCECB)psStream->pfProducerCallback)(psStream, TL_SOURCECB_OP_CLIENT_EOS,
+		eRc = psStream->pfProducerCallback(psStream, TL_SOURCECB_OP_CLIENT_EOS,
 				&ui32Resp, psStream->pvProducerUserData);
 		PVR_LOG_IF_ERROR(eRc, "TLStream->pfProducerCallback");
 

@@ -96,7 +96,7 @@ typedef struct _TL_STREAM_
 	void                    *pvOnReaderOpenUserData;                /*!< On reader connect user data */
 	void                    (*pfOnReaderCloseCallback)(void *pvArg);/*!< Optional on reader disconnect callback */
 	void                    *pvOnReaderCloseUserData;               /*!< On reader disconnect user data */
-	void                    (*pfProducerCallback)(void);            /*!< Optional producer callback of type TL_STREAM_SOURCECB */
+	TL_STREAM_SOURCECB      pfProducerCallback;                     /*!< Optional producer callback */
 	void                    *pvProducerUserData;                    /*!< Producer callback user data */
 
 	struct _TL_STREAM_      *psNotifStream;                         /*!< Pointer to the stream to which notification will be sent */
