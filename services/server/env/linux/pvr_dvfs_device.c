@@ -1195,6 +1195,8 @@ PVRSRV_ERROR RegisterDVFSDevice(PPVRSRV_DEVICE_NODE psDeviceNode)
 													  "pvr_balanced",
 													  &psDVFSDevice->data);
 #else
+													  psDVFSDeviceCfg->pszGovernor ?
+													  psDVFSDeviceCfg->pszGovernor :
 													  "simple_ondemand",
 													  &psDVFSDevice->data);
 #endif

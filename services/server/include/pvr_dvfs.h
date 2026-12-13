@@ -74,6 +74,8 @@ typedef struct _IMG_DVFS_DEVICE_CFG_
 	IMG_UINT32      ui32OPPTableSize;
 #if defined(SUPPORT_LINUX_DVFS)
 	IMG_UINT32      ui32PollMs;
+	/* devfreq governor; NULL for the default */
+	const IMG_CHAR *pszGovernor;
 #endif
 	IMG_BOOL        bIdleReq;
 	IMG_BOOL        bDTConfig;
