@@ -15,6 +15,9 @@
  *   while the PLL changes, and voltage through the Vcore regulator. The
  *   operating points come from the devicetree, filtered by the speed bin
  *   in the eFuse; the DDK's devfreq support (pvr_dvfs_device.c) drives them.
+ *
+ * DVFS uses MediaTek's GPU frequency policy: the "mtk-ged" devfreq governor
+ * of GED, which MediaTek's graphics userspace also talks to.
  */
 
 #include <linux/clk.h>
@@ -22,6 +25,7 @@
 #include <linux/device.h>
 #include <linux/dma-mapping.h>
 #include <linux/io.h>
+#include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/nvmem-consumer.h>
 #include <linux/platform_device.h>
@@ -40,6 +44,13 @@
 #include "syscommon.h"
 #include "sysconfig.h"
 #include "uma_heap_fns.h"
+
+/*
+ * MediaTek's GPU frequency policy, a devfreq governor of GED, which must
+ * be loaded first
+ */
+#define MT6765_GPU_GOVERNOR		"mtk-ged"
+MODULE_SOFTDEP("pre: ged");
 
 /* The GPU's DMA address width */
 #define MT6765_GPU_DMA_BITS		34
@@ -467,9 +478,14 @@ PVRSRV_ERROR SysDevInit(void *pvOSDevice, PVRSRV_DEVICE_CONFIG **ppsDevConfig)
 	config->eDriverMode = DRIVER_MODE_NATIVE;
 
 	config->sDVFS.sDVFSDeviceCfg.ui32PollMs = SYS_RGX_DVFS_POLL_MS;
-	config->sDVFS.sDVFSDeviceCfg.bIdleReq = IMG_TRUE;
+	/*
+	 * Change the clock without idling the GPU, as MediaTek's driver does:
+	 * the GPU runs from the 26 MHz clock while the MFGPLL changes.
+	 */
+	config->sDVFS.sDVFSDeviceCfg.bIdleReq = IMG_FALSE;
 	config->sDVFS.sDVFSDeviceCfg.pfnSetFrequency = SysDVFSSetFrequency;
 	config->sDVFS.sDVFSDeviceCfg.pfnSetVoltage = SysDVFSSetVoltage;
+	config->sDVFS.sDVFSDeviceCfg.pszGovernor = MT6765_GPU_GOVERNOR;
 
 	*ppsDevConfig = config;
 
