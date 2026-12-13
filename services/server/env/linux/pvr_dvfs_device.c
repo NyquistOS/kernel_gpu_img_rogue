@@ -132,7 +132,13 @@ static IMG_INT32 devfreq_target(struct device *dev, unsigned long *requested_fre
 	}
 
 	psRGXTimingInfo = psRGXData->psRGXTimingInfo;
-	if (psDVFSDevice->eState != PVR_DVFS_STATE_READY)
+	/*
+	 * While the GPU is off, set the operating point for its next power-on:
+	 * PVRSRVDevicePreClockSpeedChange() takes the power lock, and the
+	 * system layer applies it to the powered-down clock and regulator.
+	 */
+	if (psDVFSDevice->eState != PVR_DVFS_STATE_READY &&
+	    psDVFSDevice->eState != PVR_DVFS_STATE_OFF)
 	{
 		*requested_freq = psRGXTimingInfo->ui32CoreClockSpeed;
 		return 0;
