@@ -91,8 +91,8 @@ struct pvr_drm_private {
 	 */
 	atomic_t suspended;
 
-	/* Padding for 8-byte alignment */
-	unsigned int uiPad1;
+	/* PM holds off first-open initialization while an unused GPU sleeps. */
+	bool init_deferred;
 
 	/* Handle associated with DKP for this DRM device */
 	void *hDeviceDKPRef;

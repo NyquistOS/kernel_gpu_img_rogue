@@ -396,6 +396,36 @@ void PVRSRVDeviceDeinit(PVRSRV_DEVICE_NODE *psDeviceNode)
 #endif
 }
 
+/* Serializes first-open initialization against the system PM callbacks. */
+static DEFINE_MUTEX(sDeviceInitMutex);
+
+/*
+ * With deferred initialization the GPU can still be off at the first
+ * suspend. No firmware or power device exists to receive a transition.
+ * Require the platform to confirm that its power domain is already off.
+ */
+static bool pvr_block_first_open(struct pvr_drm_private *priv)
+{
+	PVRSRV_DEVICE_NODE *node = priv->dev_node;
+	bool off;
+
+	mutex_lock(&sDeviceInitMutex);
+	off = node->eDevState == PVRSRV_DEVICE_STATE_CREATED &&
+	      node->eCurrentSysPowerState == PVRSRV_SYS_POWER_STATE_OFF &&
+	      node->psDevConfig->pfnGpuDomainPower &&
+	      node->psDevConfig->pfnGpuDomainPower(node) == PVRSRV_SYS_POWER_STATE_OFF;
+	priv->init_deferred = off;
+	mutex_unlock(&sDeviceInitMutex);
+	return off;
+}
+
+static void pvr_allow_first_open(struct pvr_drm_private *priv)
+{
+	mutex_lock(&sDeviceInitMutex);
+	priv->init_deferred = false;
+	mutex_unlock(&sDeviceInitMutex);
+}
+
 /**************************************************************************/ /*!
 @Function     PVRSRVDeviceShutdown
 @Description  Common device shutdown.
@@ -408,11 +438,12 @@ void PVRSRVDeviceShutdown(struct drm_device *psDev)
 {
 	struct pvr_drm_private *psDevPriv = psDev->dev_private;
 	PVRSRV_DEVICE_NODE *psDeviceNode = psDevPriv->dev_node;
+	bool off = pvr_block_first_open(psDevPriv);
 
-	/* Since this is a shutdown request ignore the returned error and try to
-	 * to power off the device. This is done because there is no way of
-	 * signalling the OS that this call failed. */
+	/* No error can be returned from shutdown. */
 	(void) LinuxBridgeBlockClientsAccess(psDevPriv, IMG_TRUE);
+	if (off)
+		return;
 
 	/* Passing PVRSRV_POWER_FLAGS_NONE as there are no special actions required
 	 * from the shutdown call beside the regular device power off. */
@@ -433,13 +464,18 @@ int PVRSRVDeviceSuspend(struct drm_device *psDev)
 	struct pvr_drm_private *psDevPriv = psDev->dev_private;
 	PVRSRV_DEVICE_NODE *psDeviceNode = psDevPriv->dev_node;
 	PVRSRV_ERROR eError;
+	bool off = pvr_block_first_open(psDevPriv);
 
-	/* LinuxBridgeBlockClientsAccess prevents processes from using the driver
-	 * while it's suspended (this is needed for Android). */
+	/* Keep the bridge blocked across sleep even before the first open. */
 	eError = LinuxBridgeBlockClientsAccess(psDevPriv, IMG_FALSE);
-	PVR_LOG_RETURN_IF_FALSE_VA(eError == PVRSRV_OK, -EFAULT,
-	                           "LinuxBridgeBlockClientsAccess() failed with error %u",
-	                           eError);
+	if (eError != PVRSRV_OK)
+	{
+		pvr_allow_first_open(psDevPriv);
+		PVR_DPF((PVR_DBG_ERROR, "LinuxBridgeBlockClientsAccess failed: %u", eError));
+		return -EFAULT;
+	}
+	if (off)
+		return 0;
 
 #if defined(SUPPORT_AUTOVZ)
 	/* To allow the driver to power down the GPU under AutoVz, the firmware must
@@ -471,9 +507,10 @@ int PVRSRVDeviceResume(struct drm_device *psDev)
 	struct pvr_drm_private *psDevPriv = psDev->dev_private;
 	PVRSRV_DEVICE_NODE *psDeviceNode = psDevPriv->dev_node;
 
-	if (PVRSRVSetDeviceSystemPowerState(psDeviceNode,
-										PVRSRV_SYS_POWER_STATE_ON,
-										PVRSRV_POWER_FLAGS_OSPM_RESUME_REQ) != PVRSRV_OK)
+	if (!psDevPriv->init_deferred &&
+	    PVRSRVSetDeviceSystemPowerState(psDeviceNode,
+	                                    PVRSRV_SYS_POWER_STATE_ON,
+	                                    PVRSRV_POWER_FLAGS_OSPM_RESUME_REQ) != PVRSRV_OK)
 	{
 		return -EINVAL;
 	}
@@ -489,6 +526,8 @@ int PVRSRVDeviceResume(struct drm_device *psDev)
 	{
 		PVRSRVCheckStatus(NULL);
 	}
+	if (psDevPriv->init_deferred)
+		pvr_allow_first_open(psDevPriv);
 
 	return 0;
 }
@@ -505,7 +544,7 @@ int PVRSRVDeviceResume(struct drm_device *psDev)
 int PVRSRVDeviceServicesOpen(PVRSRV_DEVICE_NODE *psDeviceNode,
                              struct drm_file *psDRMFile)
 {
-	static DEFINE_MUTEX(sDeviceInitMutex);
+	struct pvr_drm_private *priv = psDRMFile->minor->dev->dev_private;
 	PVRSRV_DATA *psPVRSRVData = PVRSRVGetPVRSRVData();
 	ENV_CONNECTION_PRIVATE_DATA sPrivData;
 	PVRSRV_CONNECTION_PRIV *psConnectionPriv;
@@ -520,6 +559,12 @@ int PVRSRVDeviceServicesOpen(PVRSRV_DEVICE_NODE *psDeviceNode,
 	}
 
 	mutex_lock(&sDeviceInitMutex);
+	if (priv->init_deferred)
+	{
+		mutex_unlock(&sDeviceInitMutex);
+		return -EBUSY;
+	}
+
 	/*
 	 * If the first attempt already set the state to bad,
 	 * there is no point in going the second time, so get out
